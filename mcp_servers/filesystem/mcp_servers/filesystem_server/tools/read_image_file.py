@@ -15,6 +15,28 @@ from utils.path_utils import (
 )
 
 
+_EXTENSION_TO_FORMAT = {
+    "png": "png",
+    "jpg": "jpeg",
+    "jpeg": "jpeg",
+    "gif": "gif",
+    "webp": "webp",
+}
+
+
+def _sniff_image_format(data: bytes) -> str | None:
+    """Detect the image format from leading magic bytes, or None if unknown."""
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "jpeg"
+    if data.startswith((b"GIF87a", b"GIF89a")):
+        return "gif"
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp"
+    return None
+
+
 @make_async_background
 def read_image_file(
     file_path: Annotated[
@@ -57,14 +79,10 @@ def read_image_file(
         with open(real_path, "rb") as f:
             image_data = f.read()
 
-        # Determine image format
-        image_format = {
-            "png": "png",
-            "jpg": "jpeg",
-            "jpeg": "jpeg",
-            "gif": "gif",
-            "webp": "webp",
-        }[file_ext]
+        # Prefer magic bytes over filename extension so misnamed files
+        # (e.g., JPEG data saved with a .png extension) declare their true
+        # media type to strict vision providers.
+        image_format = _sniff_image_format(image_data) or _EXTENSION_TO_FORMAT[file_ext]
 
         return Image(data=image_data, format=image_format)
 

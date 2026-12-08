@@ -272,6 +272,19 @@ def _encode_image_under_budget(
     return buf.getvalue(), "image/jpeg"
 
 
+def _sniff_image_mime_from_b64(data_b64: str) -> str | None:
+    """Sniff image MIME type from only the leading base64 prefix (<= 12 raw bytes)."""
+    prefix = data_b64[:16]
+    usable = len(prefix) - (len(prefix) % 4)
+    if usable < 4:
+        return None
+    try:
+        header = base64.b64decode(prefix[:usable], validate=True)
+    except Exception:
+        return None
+    return _sniff_image_mime(header)
+
+
 def normalize_mcp_image(
     data_b64: str,
     mime_type: str,
@@ -288,27 +301,28 @@ def normalize_mcp_image(
     is still over ``max_b64_bytes`` or was resized, re-encodes it under the byte
     budget via ``_encode_image_under_budget``.
 
-    Returns ``(data_b64, mime_type)`` unchanged when the input can't be decoded
-    as base64 or opened as an image, or when it already fits and needs no resize.
+    When magic bytes identify a supported image format, the returned MIME type
+    reflects the actual payload bytes rather than a mismatched caller label.
+    Returns ``(data_b64, effective_mime)`` when the input already fits and needs
+    no resize, or ``(data_b64, mime_type)`` when it cannot be decoded.
     """
     # Fast path: when no dimension clamp is requested (the non-Anthropic case),
-    # an already-under-budget image needs no work — skip the decode entirely.
-    # This matters because the send-time policy re-checks the whole history every
-    # turn; without it, every image is decoded again on every request. (The
-    # Anthropic path passes max_dim, so it must still decode to check dimensions,
-    # which can exceed the limit even when the byte budget is met.)
+    # an already-under-budget image needs no full decode — only inspect the
+    # 12-byte magic header to correct any mismatched MIME label.
     if max_dim is None and len(data_b64) <= max_b64_bytes:
-        return data_b64, mime_type
+        return data_b64, _sniff_image_mime_from_b64(data_b64) or mime_type
     try:
         raw = base64.b64decode(data_b64, validate=True)
     except Exception:
         return data_b64, mime_type
 
+    effective_mime = _sniff_image_mime(raw) or mime_type
+
     try:
         img = Image.open(BytesIO(raw))
         img.load()
     except Exception:
-        return data_b64, mime_type
+        return data_b64, effective_mime
 
     changed = False
     if max_dim is not None and max(img.size) > max_dim:
@@ -316,7 +330,7 @@ def normalize_mcp_image(
         changed = True
 
     if len(data_b64) <= max_b64_bytes and not changed:
-        return data_b64, mime_type
+        return data_b64, effective_mime
 
     encoded, mime = _encode_image_under_budget(img, max_b64_bytes=max_b64_bytes)
     return base64.b64encode(encoded).decode("ascii"), mime
