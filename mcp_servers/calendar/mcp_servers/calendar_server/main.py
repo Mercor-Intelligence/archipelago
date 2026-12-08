@@ -1,8 +1,8 @@
 """Calendar MCP Server.
 
 Tool registration is controlled by the USE_INDIVIDUAL_TOOLS environment variable:
-- USE_INDIVIDUAL_TOOLS=true (default): 5 individual tools for UI display
-- USE_INDIVIDUAL_TOOLS=false: 2 meta-tools for LLM agents
+- USE_INDIVIDUAL_TOOLS=true: 5 individual tools for UI display
+- USE_INDIVIDUAL_TOOLS unset/false (default): 2 meta-tools for LLM agents
 
 Meta-tools:
 | Tool            | Actions                                       |
@@ -23,6 +23,7 @@ from fastmcp.server.middleware.error_handling import (
     RetryMiddleware,
 )
 from mcp_schema import flatten_schema
+from middleware.envelope_compat import EnvelopeCompatMiddleware
 from middleware.injected_errors import setup_error_injection
 from middleware.logging import LoggingMiddleware
 from middleware.validation_error_sanitizer import ValidationErrorSanitizerMiddleware
@@ -35,6 +36,7 @@ mcp.add_middleware(ErrorHandlingMiddleware(include_traceback=True))
 mcp.add_middleware(RetryMiddleware())
 mcp.add_middleware(LoggingMiddleware())
 mcp.add_middleware(ValidationErrorSanitizerMiddleware())
+mcp.add_middleware(EnvelopeCompatMiddleware(mcp))
 
 # Mutually exclusive: USE_INDIVIDUAL_TOOLS gets individual tools, otherwise meta-tools
 if os.getenv("USE_INDIVIDUAL_TOOLS", "").lower() in ("true", "1", "yes"):
