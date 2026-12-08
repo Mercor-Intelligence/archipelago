@@ -1,8 +1,8 @@
 """Slides MCP Server - Consolidated Meta-Tools Pattern.
 
 Tool registration is controlled by the USE_INDIVIDUAL_TOOLS environment variable:
-- USE_INDIVIDUAL_TOOLS=true (default): 12 individual tools for UI display
-- USE_INDIVIDUAL_TOOLS=false: 2 meta-tools for LLM agents
+- USE_INDIVIDUAL_TOOLS=true: 12 individual tools for UI display
+- USE_INDIVIDUAL_TOOLS unset/false (default): 2 meta-tools for LLM agents
 
 Meta-tools:
 | Tool          | Actions                                                              |

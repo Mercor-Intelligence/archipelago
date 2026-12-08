@@ -24,6 +24,7 @@ from config import EDGAR_OFFLINE_MODE
 from fastmcp import FastMCP
 from loguru import logger
 from mcp_middleware import ServerConfig, run_server
+from utils.envelope_compat import EnvelopeCompatMiddleware
 
 _GUI_TOOLS = os.getenv("GUI_ENABLED", "false").lower() not in ("false", "0", "no")
 _HEALTH_TOOL = "health_check" if _GUI_TOOLS else "edgar_lookup action='health'"
@@ -162,6 +163,8 @@ def main():
     """Entry point for the MCP server."""
     _register_tools()
     _log_startup_banner()
+    # Accept meta-tool arguments sent flat as well as inside "request" (#193).
+    mcp.add_middleware(EnvelopeCompatMiddleware(mcp))
     run_server(mcp, config=SERVER_CONFIG)
 
 
