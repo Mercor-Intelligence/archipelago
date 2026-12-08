@@ -83,11 +83,15 @@ async def _flatten_tool_schemas():
             flattened = flatten_schema(params)
             params.clear()
             params.update(flattened)
-        output = getattr(canonical, "output_schema", None)
-        if isinstance(output, dict):
-            flattened_output = flatten_schema(output)
-            output.clear()
-            output.update(flattened_output)
+        # Output schemas are served as-is (not flattened), as in docs_server.
+        # flatten_schema rewrites ``X | None`` as ``{"type": "object",
+        # "nullable": true}``; ``nullable`` is not JSON Schema, so the MCP
+        # server's own output validation rejects every ``null`` it meets. The
+        # ``mail`` meta-tool returns MailOutput with one populated branch and
+        # the rest ``null``, so every call failed with "Output validation
+        # error: None is not of type 'object'" -- after the action had run,
+        # which made a sent mail look like a failure and invited a resend.
+        # Gemini only consumes input schemas, so outputs need no flattening.
 
 
 try:
