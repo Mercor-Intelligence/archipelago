@@ -263,6 +263,7 @@ class SandboxResult:
     return_code: int
     timed_out: bool = False
     error: str | None = None
+    capture_note: str = ""
 
     @property
     def success(self) -> bool:
@@ -810,6 +811,7 @@ def _spawn_and_collect(
         return SandboxResult(
             stdout=stdout,
             stderr=stderr,
+            capture_note=output.capture_note,
             return_code=process.returncode,
         )
     except subprocess.TimeoutExpired:
@@ -826,6 +828,7 @@ def _spawn_and_collect(
         return SandboxResult(
             stdout=stdout or "",
             stderr=stderr or "",
+            capture_note=output.capture_note,
             return_code=-1,
             timed_out=True,
             error=f"Command timed out after {timeout} seconds",
@@ -853,6 +856,7 @@ def _spawn_and_collect(
         return SandboxResult(
             stdout=stdout,
             stderr=stderr,
+            capture_note=output.capture_note,
             return_code=-1,
             error=str(e),
         )

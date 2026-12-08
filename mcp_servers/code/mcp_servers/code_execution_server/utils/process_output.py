@@ -24,6 +24,14 @@ class _OutputBuffer:
         self.head += text[:head_room]
         self.tail = (self.tail + text[head_room:])[-MAX_CAPTURE_CHARACTERS // 4 :]
 
+    def capture_note(self, stream: str) -> str:
+        if self.total <= MAX_CAPTURE_CHARACTERS:
+            return ""
+        return (
+            f"[{stream}: {self.total:,} characters emitted; collection retained "
+            f"{MAX_CAPTURE_CHARACTERS:,} head/tail characters before tool formatting.]"
+        )
+
     def getvalue(self) -> str:
         dropped = self.total - len(self.head) - len(self.tail)
         if dropped == 0:
@@ -56,12 +64,20 @@ class ProcessOutput:
         self.process.wait(timeout=max(0, deadline - time.monotonic()))
         return self.stdout.getvalue(), self.stderr.getvalue()
 
+    @property
+    def capture_note(self) -> str:
+        notes = [self.stdout.capture_note("stdout"), self.stderr.capture_note("stderr")]
+        return "\n".join(note for note in notes if note)
+
     def _prepare_stdin(self) -> None:
         input_text = self.input_text
         self.input_text = None
         if input_text is None:
             return
-        self.input_bytes = input_text.encode(self.process.stdin.encoding)
+        self.input_bytes = input_text.encode(
+            self.process.stdin.encoding,
+            errors=self.process.stdin.errors,
+        )
         if not self.input_bytes:
             self.process.stdin.close()
             return
@@ -84,6 +100,7 @@ class ProcessOutput:
             self._close_stream(key.fileobj)
 
     def _write_stdin(self, key: selectors.SelectorKey) -> None:
+        # POSIX pipe readiness permits a write of up to PIPE_BUF, as in communicate().
         chunk = self.input_bytes[
             self.input_offset : self.input_offset + select.PIPE_BUF
         ]

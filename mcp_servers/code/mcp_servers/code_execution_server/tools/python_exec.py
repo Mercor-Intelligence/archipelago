@@ -99,7 +99,12 @@ def _cap(text: str) -> tuple[str, bool]:
 
 
 def _response(
-    stdout: str, stderr: str, exit_code: int | None, timed_out: bool, note: str = ""
+    stdout: str,
+    stderr: str,
+    exit_code: int | None,
+    timed_out: bool,
+    note: str = "",
+    capture_note: str = "",
 ) -> PythonExecResponse:
     out, out_cut = _cap(stdout)
     err, err_cut = _cap(stderr)
@@ -112,6 +117,8 @@ def _response(
         )
     if note:
         combined = f"{combined}\n\n{note}" if combined else note
+    if capture_note:
+        combined = f"{combined}\n\n{capture_note}"
     return PythonExecResponse(
         success=exit_code == 0 and not timed_out and not note,
         output=combined,
@@ -156,9 +163,21 @@ def python_code_execution(
             None,
             True,
             f"Execution timed out after {timeout_value} seconds",
+            capture_note=result.capture_note,
         )
     if result.error:
         return _response(
-            result.stdout, result.stderr, None, False, f"System error: {result.error}"
+            result.stdout,
+            result.stderr,
+            None,
+            False,
+            f"System error: {result.error}",
+            capture_note=result.capture_note,
         )
-    return _response(result.stdout, result.stderr, result.return_code, False)
+    return _response(
+        result.stdout,
+        result.stderr,
+        result.return_code,
+        False,
+        capture_note=result.capture_note,
+    )

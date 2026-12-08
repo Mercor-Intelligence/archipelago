@@ -226,6 +226,13 @@ def _replace_binary_streams(result: SandboxResult) -> SandboxResult:
     )
 
 
+def _format_output(text: str, result: SandboxResult) -> str:
+    text = _sanitize_output(text)
+    if result.capture_note:
+        return f"{text}\n\n{result.capture_note}"
+    return text
+
+
 def _sanitize_output(text: str) -> str:
     """Truncate oversized output, with aggressive limits for HTML blobs.
 
@@ -241,7 +248,7 @@ def _sanitize_output(text: str) -> str:
     tail = limit // TRUNCATION_TAIL_FRACTION
     head = limit - tail
     return (
-        text[:head] + f"\n\n[output truncated — {len(text):,} chars total, "
+        text[:head] + f"\n\n[output truncated — {len(text):,} captured chars total, "
         f"showing first {head:,} and last {tail:,}]\n\n" + text[-tail:]
     )
 
@@ -388,7 +395,7 @@ def code_exec(
                     output += f"\nStderr:\n{result.stderr}"
             return CodeExecResponse(
                 success=False,
-                output=_sanitize_output(output),
+                output=_format_output(output, result),
             )
 
         if result.error:
@@ -403,7 +410,7 @@ def code_exec(
                     output += f"\nStderr:\n{result.stderr}"
             return CodeExecResponse(
                 success=False,
-                output=_sanitize_output(output),
+                output=_format_output(output, result),
             )
 
         if result.return_code != 0:
@@ -413,8 +420,9 @@ def code_exec(
                 output += f"\nError output:\n{result.stderr}"
             return CodeExecResponse(
                 success=False,
-                output=_sanitize_output(
-                    f"{output}\n\nCommand failed with exit code {result.return_code}"
+                output=_format_output(
+                    f"{output}\n\nCommand failed with exit code {result.return_code}",
+                    result,
                 ),
             )
 
@@ -429,7 +437,7 @@ def code_exec(
 
         return CodeExecResponse(
             success=True,
-            output=_sanitize_output(output),
+            output=_format_output(output, result),
         )
     except FileNotFoundError:
         error_msg = f"Working directory not found: {FS_ROOT}"
