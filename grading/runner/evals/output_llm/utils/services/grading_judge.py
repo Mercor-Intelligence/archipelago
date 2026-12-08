@@ -7,12 +7,12 @@ from typing import Any
 from litellm import Choices
 from loguru import logger
 from pydantic import ValidationError
-
 from runner.evals.output_llm.utils.prompts import (
     ExtractedValueGradingResponseSchema,
     GradingResponseSchema,
 )
 from runner.evals.output_llm.utils.shared import MAX_JSON_RETRIES
+from runner.utils.json_utils import load_first_json_object
 from runner.utils.llm import call_llm as default_call_llm
 
 CallLlm = Callable[..., Awaitable[Any]]
@@ -206,20 +206,7 @@ def salvage_verdict(
 def parse_grading_response(
     raw_content: str, schema: type[GradingResponseSchema] = GradingResponseSchema
 ) -> GradingResponseSchema:
-    raw_json = _load_first_json_object(raw_content)
+    raw_json = load_first_json_object(raw_content)
     if isinstance(raw_json.get("rationale"), dict):
         raw_json["rationale"] = json.dumps(raw_json["rationale"])
     return schema.model_validate(raw_json)
-
-
-def _load_first_json_object(raw_content: str) -> dict[str, Any]:
-    try:
-        value = json.loads(raw_content)
-    except json.JSONDecodeError:
-        start = raw_content.find("{")
-        if start < 0:
-            raise
-        value, _ = json.JSONDecoder().raw_decode(raw_content[start:])
-    if not isinstance(value, dict):
-        raise ValueError("Judge response must be a JSON object")
-    return value
