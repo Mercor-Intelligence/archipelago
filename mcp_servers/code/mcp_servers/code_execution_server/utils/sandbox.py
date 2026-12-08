@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from urllib.parse import urlsplit
 
 from loguru import logger
+from utils.process_output import ProcessOutput
 
 # Default paths to block from user code execution.
 # /proc blocks env var exfiltration via /proc/self/environ and path
@@ -786,8 +787,8 @@ def _spawn_and_collect(
             text=True,
             # Model commands legitimately emit bytes that are not valid utf-8:
             # `cat` an xlsx, `curl` a binary URL without -o, or a latin-1 text
-            # file. Strict decoding raises UnicodeDecodeError *inside*
-            # communicate(), so it lands in the generic handler below and the
+            # file. Strict decoding raises UnicodeDecodeError while collecting
+            # output, so it lands in the generic handler below and the
             # caller gets error=... with stdout/stderr empty — every byte the
             # command produced is discarded. Replacing the undecodable bytes
             # keeps the output; the tool layer decides whether it is fit to show
@@ -803,8 +804,9 @@ def _spawn_and_collect(
         logger.error(f"Failed to spawn sandboxed process {argv[:1]}: {e}")
         return SandboxResult(stdout="", stderr="", return_code=-1, error=str(e))
 
+    output = ProcessOutput(process, input_text)
     try:
-        stdout, stderr = process.communicate(input=input_text, timeout=timeout)
+        stdout, stderr = output.collect(timeout)
         return SandboxResult(
             stdout=stdout,
             stderr=stderr,
@@ -818,9 +820,9 @@ def _spawn_and_collect(
         except OSError:
             process.kill()  # process group may already be gone
         try:
-            stdout, stderr = process.communicate()
+            stdout, stderr = output.collect(timeout=1)
         except Exception:
-            stdout, stderr = "", ""
+            stdout, stderr = output.stdout.getvalue(), output.stderr.getvalue()
         return SandboxResult(
             stdout=stdout or "",
             stderr=stderr or "",
@@ -840,7 +842,7 @@ def _spawn_and_collect(
                 pass  # already terminated
         # Reap to prevent a zombie; capture any partial output for debugging.
         try:
-            out, err = process.communicate(timeout=1)
+            out, err = output.collect(timeout=1)
             stdout = out or ""
             stderr = err or ""
         except Exception:
@@ -854,6 +856,8 @@ def _spawn_and_collect(
             return_code=-1,
             error=str(e),
         )
+    finally:
+        output.close()
 
 
 def run_sandboxed_command(
