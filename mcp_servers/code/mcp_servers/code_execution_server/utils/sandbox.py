@@ -849,6 +849,7 @@ def _spawn_and_collect(
             stdout = out or ""
             stderr = err or ""
         except Exception:
+            stdout, stderr = output.stdout.getvalue(), output.stderr.getvalue()
             try:
                 process.wait(timeout=1)
             except Exception:
