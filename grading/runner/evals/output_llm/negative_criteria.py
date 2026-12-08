@@ -5,7 +5,6 @@ from typing import Any
 
 from litellm import Choices
 from loguru import logger
-
 from runner.utils.llm import build_messages, call_llm
 
 from .utils.log_helpers import (
@@ -20,6 +19,7 @@ from .utils.prompts import (
     select_grading_system_prompt,
 )
 from .utils.services.artifact_evaluate import select_artifacts_to_evaluate
+from .utils.services.grading_judge import parse_grading_response
 from .utils.services.prompt_builder import build_grading_prompt
 
 # Default timeout for LLM judge calls (1 hour)
@@ -195,7 +195,7 @@ async def evaluate_negative_criteria(
     neg_raw_content = neg_choices[0].message.content
     if not neg_raw_content:
         raise ValueError("LLM returned empty content for negative criterion")
-    neg_parsed = GradingResponseSchema.model_validate_json(neg_raw_content)
+    neg_parsed = parse_grading_response(neg_raw_content)
 
     # Log judge raw response for negative criterion (DEBUG level)
     logger.debug(
