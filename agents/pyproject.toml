@@ -24,6 +24,8 @@ dependencies = [
     "httpx-sse>=0.4.0",
     "litellm==1.84.0",
     "loguru>=0.7.3",
+    # 1.30.0+: MCP transports only follow redirects within the endpoint's origin
+    "mcp>=1.30.0",
     # modal-1.6.1 required for:
     # plain Sandbox.create defaulting to sandbox v2 (STPL-206)
     # Sandbox._experimental_set_outbound_network_policy (harbor 0.18.0)
